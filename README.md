@@ -41,7 +41,7 @@ It also stops anyone who forgets to tick the box.
 
 - `.github/ISSUE_TEMPLATE/introduce-yourself.yml`: an issue form to introduce yourself before your first PR.
 - `CONTRIBUTING.md`: asks newcomers to use it.
-- **One setting, no code:** in the repository settings, the limit on open PRs for users without write access (GitHub, June 2026). Drafts don't count.
+- **One setting, no code:** Settings, Moderation options, Interaction limits, "Pull request limits": the maximum number of open PRs for users without write access (GitHub, June 2026). Public repositories only. By default drafts don't count. You can also exempt accounts older than a number of days, or people who already had PRs merged.
 
 It also stops anyone who just wants to fix a typo and doesn't feel like introducing themselves.
 
@@ -50,7 +50,7 @@ It also stops anyone who just wants to fix a typo and doesn't feel like introduc
 - `.github/WHITELIST` and `.github/workflows/whitelist.yml`: close PRs from accounts that are not on the list and don't collaborate on the repository. The list is read from the default branch, never from the PR.
 - `.github/workflows/contributor-checks.yml`: closes the PR if the account is less than 30 days old or already has another open PR. Both numbers are at the top of the file.
 - `CONTRIBUTING.md`: explains how to get on the list. It replaces the one in `medium/`.
-- **One setting, no code:** who can open PRs, set to collaborators only (GitHub, February 2026). It's the most closed door.
+- **One setting, no code:** Settings, General, Features, under Pull requests choose "Collaborators only" (GitHub, February 2026). It's the most closed door. Unticking Pull requests turns them off completely.
 
 It also stops everyone who shows up for the first time, even with the right PR.
 
