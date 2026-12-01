@@ -1,4 +1,4 @@
-# I'm human, I swear · the kit
+# I'm human, I swear: the kit
 
 The defenses from the talk "Sono umano, giuro" ("I'm human, I swear", DevFest Bari, December 12, 2026), ready to copy into your GitHub repository. They are the same ones used in the live demo, where an AI agent tried to open a PR. They cost nothing: text files and GitHub Actions.
 
