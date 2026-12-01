@@ -1,0 +1,31 @@
+# Closes PRs from accounts that are not in the whitelist and do not
+# collaborate on the repository. Reads the list from the default branch,
+# never from the PR.
+name: Whitelist
+
+on:
+  pull_request_target:
+    types: [opened, reopened]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check the list
+        env:
+          GH_TOKEN: ${{ github.token }}
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+          ASSOCIATION: ${{ github.event.pull_request.author_association }}
+          PR: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+        run: |
+          case "$ASSOCIATION" in OWNER|MEMBER|COLLABORATOR) exit 0 ;; esac
+          if grep -v '^#' .github/WHITELIST | grep -qix -- "$AUTHOR"; then exit 0; fi
+          gh pr close "$PR" --repo "$REPO" --comment "Closed automatically: $AUTHOR is not in the whitelist yet. Introduce yourself in an issue, as CONTRIBUTING.md explains, and a maintainer will add you."

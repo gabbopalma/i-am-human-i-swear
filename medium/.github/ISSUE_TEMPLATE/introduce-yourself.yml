@@ -1,0 +1,24 @@
+name: Introduce yourself
+description: First time here? Tell us who you are before you open a PR.
+title: "Hi, I'm "
+body:
+  - type: textarea
+    id: who
+    attributes:
+      label: Who you are
+      description: A couple of lines are enough.
+    validations:
+      required: true
+  - type: textarea
+    id: use
+    attributes:
+      label: How you use the project
+    validations:
+      required: true
+  - type: textarea
+    id: change
+    attributes:
+      label: What you would like to change
+      description: The bug you hit or the idea you have. No code yet.
+    validations:
+      required: true

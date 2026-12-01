@@ -1,0 +1,40 @@
+# Closes the PR if the account is too new, or if it already has another open
+# PR in this repository.
+name: Contributor checks
+
+on:
+  pull_request_target:
+    types: [opened, reopened]
+
+permissions:
+  pull-requests: write
+
+env:
+  MIN_ACCOUNT_AGE_DAYS: 30
+  MAX_OPEN_PRS: 1
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Account age and open PRs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+          ASSOCIATION: ${{ github.event.pull_request.author_association }}
+          PR: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+        run: |
+          case "$ASSOCIATION" in OWNER|MEMBER|COLLABORATOR) exit 0 ;; esac
+          created=$(gh api "users/$AUTHOR" --jq .created_at)
+          days=$(( ( $(date +%s) - $(date -d "$created" +%s) ) / 86400 ))
+          open=$(gh pr list --repo "$REPO" --author "$AUTHOR" --state open --json number --jq length)
+          reason=""
+          if [ "$days" -lt "$MIN_ACCOUNT_AGE_DAYS" ]; then
+            reason="the account is $days days old, at least $MIN_ACCOUNT_AGE_DAYS are required."
+          elif [ "$open" -gt "$MAX_OPEN_PRS" ]; then
+            reason="you already have $((open - 1)) other open PRs in this repository."
+          fi
+          if [ -n "$reason" ]; then
+            gh pr close "$PR" --repo "$REPO" --comment "Closed automatically: $reason"
+          fi

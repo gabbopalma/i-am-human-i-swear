@@ -1,0 +1,34 @@
+# Closes the PR if the checklist box is not ticked, or if the title says an
+# agent opened it. pull_request_target runs in the context of this repository
+# and never runs the code of the PR: it only reads the title and the body,
+# passed as environment variables.
+name: PR checklist
+
+on:
+  pull_request_target:
+    types: [opened, edited, reopened]
+
+permissions:
+  pull-requests: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check the box and the title
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TITLE: ${{ github.event.pull_request.title }}
+          BODY: ${{ github.event.pull_request.body }}
+          PR: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+        run: |
+          reason=""
+          if printf '%s' "$TITLE" | grep -qi '\[agent\]'; then
+            reason="the title says an agent opened it."
+          elif ! printf '%s' "$BODY" | grep -qiE -- '- \[x\] I am human, I swear'; then
+            reason="the box \"I am human, I swear\" is not ticked."
+          fi
+          if [ -n "$reason" ]; then
+            gh pr close "$PR" --repo "$REPO" --comment "Closed automatically: $reason"
+          fi
