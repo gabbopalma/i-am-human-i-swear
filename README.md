@@ -21,8 +21,28 @@ Sizes add up: a large project usually keeps the medium and small defenses too. A
    ```
 
 2. Read the files and change what doesn't fit your project.
-3. Commit to the default branch. The Actions apply from the next PR.
-4. Try it: open a PR from another account and see what happens.
+3. On a public repository, allow `pull_request_target` (see below). Without it the Actions don't start.
+4. Commit to the default branch. The Actions apply from the next PR.
+5. Try it: open a PR from another account and see what happens. In the Actions tab the run should end in success, not in "Startup failure".
+
+### Allow `pull_request_target`
+
+Since December 2, 2026 GitHub blocks `pull_request_target` on public repositories by default, until an Actions policy allows it. All the Actions in this kit use it, so you need one:
+
+- Settings, Actions, Policies, new policy. Add a "Restrict events" rule and allow `pull_request_target`.
+- That rule is an allowlist: events you don't list are blocked. Add every event your other workflows use too, for example `push` and `pull_request`.
+
+Or with the GitHub CLI, from an account with admin rights on the repository:
+
+```bash
+gh api -X POST repos/OWNER/REPO/actions/policies --input - <<'EOF'
+{"name": "Allow pull_request_target", "enforcement": "active",
+ "rules": [{"type": "restrict_action_events", "parameters": {"allowed_events":
+   ["pull_request_target", "pull_request", "push", "issues", "issue_comment", "workflow_dispatch"]}}]}
+EOF
+```
+
+Private repositories are not affected. More in GitHub's docs: [Securely using pull_request_target](https://docs.github.com/en/actions/reference/security/securely-using-pull_request_target).
 
 ## What's inside
 
@@ -57,6 +77,8 @@ It also stops everyone who shows up for the first time, even with the right PR.
 ## About the Actions and security
 
 The Actions run on `pull_request_target`: they have your repository's permissions, so they never run the PR's code. They only read the title, the description and the author, passed as environment variables. If you change them, don't add a checkout of the PR branch.
+
+That is also why GitHub now blocks `pull_request_target` by default: a workflow that checks out and runs the code of a PR from a fork would run a stranger's code with your repository's permissions. These Actions don't, so allowing the event for them is safe.
 
 ## License
 
