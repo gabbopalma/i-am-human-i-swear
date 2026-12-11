@@ -108,7 +108,7 @@ if [ "$size" != "small" ]; then
     echo "  skipped  welcome issue: it's already #$found"
   else
     url=$(gh issue create --repo "$repo" --title "$title" --body-file "$kit/extras/welcome-issue.md")
-    gh issue pin "$url" >/dev/null
+    gh issue pin "$url" >/dev/null 2>&1
     echo "  added    welcome issue, pinned: $url"
   fi
 fi
