@@ -1,0 +1,45 @@
+# Closes PRs with commits that are not signed off: every commit needs a
+# "Signed-off-by: Name <email>" line with the email of its author, the
+# Developer Certificate of Origin (https://developercertificate.org).
+# Merge commits, maintainers, collaborators and bots are skipped.
+#
+# Safe on pull_request_target: it reads the commits through the API and never
+# checks out or runs the code of the PR.
+name: Sign-off
+
+on:
+  pull_request_target:
+    types: [opened, reopened, synchronize]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check every commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          AUTHOR_TYPE: ${{ github.event.pull_request.user.type }}
+          ASSOCIATION: ${{ github.event.pull_request.author_association }}
+          PR: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+        run: |
+          case "$ASSOCIATION" in OWNER|MEMBER|COLLABORATOR) exit 0 ;; esac
+          if [ "$AUTHOR_TYPE" = "Bot" ]; then exit 0; fi
+
+          missing=""
+          for sha in $(gh api "repos/$REPO/pulls/$PR/commits" --paginate --jq '.[].sha'); do
+            parents=$(gh api "repos/$REPO/commits/$sha" --jq '.parents | length')
+            if [ "$parents" -gt 1 ]; then continue; fi
+            email=$(gh api "repos/$REPO/commits/$sha" --jq .commit.author.email)
+            message=$(gh api "repos/$REPO/commits/$sha" --jq .commit.message)
+            if ! EMAIL="$email" perl -ne 'BEGIN { $ok = 0 } s/\r//; $ok = 1 if /^Signed-off-by:\s*\S.*<\Q$ENV{EMAIL}\E>\s*$/i; END { exit !$ok }' <<<"$message"; then
+              missing="$missing ${sha:0:7}"
+            fi
+          done
+          if [ -n "$missing" ]; then
+            gh pr close "$PR" --repo "$REPO" --comment "Closed automatically: these commits are not signed off:$missing. Every commit needs a Signed-off-by line from a human, as CONTRIBUTING.md explains."
+          fi

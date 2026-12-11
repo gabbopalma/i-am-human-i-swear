@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# A fake gh for the tests. It writes what the workflow asked to do in
+# $GH_LOG and answers API calls from the files in $GH_FIXTURES.
+set -euo pipefail
+case "${1:-}" in
+  pr)
+    action="$2"; shift 2
+    text=""
+    while [ $# -gt 0 ]; do
+      case "$1" in --comment|--body) text="$2"; shift 2 ;; *) shift ;; esac
+    done
+    printf '%s: %s\n' "$action" "$text" >> "$GH_LOG"
+    ;;
+  api)
+    shift
+    path="" fields="" jq_expr=""
+    while [ $# -gt 0 ]; do
+      case "$1" in
+        -H|-X) shift 2 ;;
+        --paginate) shift ;;
+        --jq) jq_expr="$2"; shift 2 ;;
+        -f) fields="$fields?$2"; shift 2 ;;
+        *) path="$1"; shift ;;
+      esac
+    done
+    key=$(printf '%s%s' "$path" "$fields" | tr -c 'A-Za-z0-9\n' '_')
+    file="$GH_FIXTURES/$key"
+    if [ ! -f "$file" ]; then
+      echo "gh: Not Found (HTTP 404) [$key]" >&2
+      exit 1
+    fi
+    if [ -n "$jq_expr" ]; then jq -r "$jq_expr" "$file"; else cat "$file"; fi
+    ;;
+  *)
+    echo "fake gh: unexpected command: $*" >&2
+    exit 2
+    ;;
+esac

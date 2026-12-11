@@ -1,5 +1,12 @@
-# Closes the PR if the account is too new, or if it already has another open
-# PR in this repository.
+# An alternative to the whitelist for large projects: closes the PR if the
+# account is too new, or if it already has other open PRs here. Both limits
+# are below. Maintainers, collaborators and bots are skipped.
+#
+# GitHub can already limit open PRs per person without code (Settings,
+# Moderation options, Interaction limits): use this file if you also want the
+# account age check. Copy it into .github/workflows/.
+#
+# Safe on pull_request_target: nothing from the PR is checked out or run.
 name: Contributor checks
 
 on:
@@ -9,26 +16,27 @@ on:
 permissions:
   pull-requests: write
 
-env:
-  MIN_ACCOUNT_AGE_DAYS: 30
-  MAX_OPEN_PRS: 1
-
 jobs:
   check:
     runs-on: ubuntu-latest
     steps:
       - name: Account age and open PRs
         env:
+          MIN_ACCOUNT_AGE_DAYS: 30
+          MAX_OPEN_PRS: 1
           GH_TOKEN: ${{ github.token }}
           AUTHOR: ${{ github.event.pull_request.user.login }}
+          AUTHOR_TYPE: ${{ github.event.pull_request.user.type }}
           ASSOCIATION: ${{ github.event.pull_request.author_association }}
           PR: ${{ github.event.pull_request.number }}
           REPO: ${{ github.repository }}
         run: |
           case "$ASSOCIATION" in OWNER|MEMBER|COLLABORATOR) exit 0 ;; esac
-          created=$(gh api "users/$AUTHOR" --jq .created_at)
-          days=$(( ( $(date +%s) - $(date -d "$created" +%s) ) / 86400 ))
-          open=$(gh pr list --repo "$REPO" --author "$AUTHOR" --state open --json number --jq length)
+          if [ "$AUTHOR_TYPE" = "Bot" ]; then exit 0; fi
+
+          days=$(gh api "users/$AUTHOR" --jq '((now - (.created_at | fromdateiso8601)) / 86400 | floor)')
+          # The count includes this PR.
+          open=$(gh api -X GET search/issues -f q="repo:$REPO is:pr is:open author:$AUTHOR" --jq .total_count)
           reason=""
           if [ "$days" -lt "$MIN_ACCOUNT_AGE_DAYS" ]; then
             reason="the account is $days days old, at least $MIN_ACCOUNT_AGE_DAYS are required."

@@ -1,6 +1,9 @@
-# Closes PRs from accounts that are not in the whitelist and do not
-# collaborate on the repository. Reads the list from the default branch,
-# never from the PR.
+# Closes PRs from accounts that are not in .github/WHITELIST. Maintainers,
+# collaborators and bots (Dependabot, Renovate) are skipped.
+#
+# The list is read from the default branch through the API, never from the
+# PR, so a PR cannot add its own author. Safe on pull_request_target: nothing
+# from the PR is checked out or run.
 name: Whitelist
 
 on:
@@ -15,17 +18,21 @@ jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
       - name: Check the list
         env:
           GH_TOKEN: ${{ github.token }}
           AUTHOR: ${{ github.event.pull_request.user.login }}
+          AUTHOR_TYPE: ${{ github.event.pull_request.user.type }}
           ASSOCIATION: ${{ github.event.pull_request.author_association }}
           PR: ${{ github.event.pull_request.number }}
           REPO: ${{ github.repository }}
         run: |
           case "$ASSOCIATION" in OWNER|MEMBER|COLLABORATOR) exit 0 ;; esac
-          if grep -v '^#' .github/WHITELIST | grep -qix -- "$AUTHOR"; then exit 0; fi
+          if [ "$AUTHOR_TYPE" = "Bot" ]; then exit 0; fi
+
+          list=$(gh api -H "Accept: application/vnd.github.raw" "repos/$REPO/contents/.github/WHITELIST" 2>/dev/null || true)
+          # One account per line. "#" starts a comment, a leading "@" is fine.
+          if WHO="$AUTHOR" perl -ne 'BEGIN { $who = lc $ENV{WHO}; $ok = 0 } s/\r//; s/#.*//; s/^\s*@?//; s/\s+$//; $ok = 1 if lc($_) eq $who; END { exit !$ok }' <<<"$list"; then
+            exit 0
+          fi
           gh pr close "$PR" --repo "$REPO" --comment "Closed automatically: $AUTHOR is not in the whitelist yet. Introduce yourself in an issue, as CONTRIBUTING.md explains, and a maintainer will add you."

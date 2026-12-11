@@ -1,0 +1,74 @@
+# Closes a PR when a required box of the PR template is not ticked, when the
+# "AI tools" section is left empty, or when the title says an AI agent opened
+# it. Maintainers, collaborators and bots (Dependabot, Renovate) are skipped.
+#
+# Safe on pull_request_target: it never checks out or runs the code of the
+# PR. It only reads the title, the description and the author, passed as
+# environment variables.
+name: PR checklist
+
+on:
+  pull_request_target:
+    types: [opened, edited, reopened]
+
+permissions:
+  pull-requests: write
+
+jobs:
+  check:
+    if: github.event.pull_request.state == 'open'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check the boxes, the AI section and the title
+        env:
+          # The boxes that must be ticked, one per line, written exactly as in
+          # .github/PULL_REQUEST_TEMPLATE.md.
+          REQUIRED_BOXES: |
+            I am human, I swear
+          # The section where people say if and how they used AI. Set it to
+          # an empty string to skip this check.
+          AI_SECTION: AI tools
+          # close: close the PR with a comment.
+          # fail: leave it open and fail this check (pair it with a ruleset
+          # that requires the check to pass).
+          ON_FAILURE: close
+          GH_TOKEN: ${{ github.token }}
+          TITLE: ${{ github.event.pull_request.title }}
+          BODY: ${{ github.event.pull_request.body }}
+          AUTHOR_TYPE: ${{ github.event.pull_request.user.type }}
+          ASSOCIATION: ${{ github.event.pull_request.author_association }}
+          PR: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+        run: |
+          case "$ASSOCIATION" in OWNER|MEMBER|COLLABORATOR) exit 0 ;; esac
+          if [ "$AUTHOR_TYPE" = "Bot" ]; then exit 0; fi
+
+          # PR descriptions written in the browser end lines with \r\n.
+          body=$(printf '%s\n' "$BODY" | tr -d '\r' | perl -0777 -pe 's/<!--.*?-->//gs')
+
+          reasons=""
+          if grep -qiF '[agent]' <<<"$TITLE"; then
+            reasons="the title says an AI agent opened it"
+          else
+            while IFS= read -r box; do
+              box=$(printf '%s' "$box" | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')
+              [ -z "$box" ] && continue
+              if ! BOX="$box" perl -ne 'BEGIN { $want = lc $ENV{BOX}; $ok = 0 } $ok = 1 if /^\s*[-*+]\s+\[[xX]\]\s+(.*?)\s*$/ && lc($1) eq $want; END { exit !$ok }' <<<"$body"; then
+                reasons="${reasons:+$reasons; }the box \"$box\" is not ticked"
+              fi
+            done <<<"$REQUIRED_BOXES"
+            if [ -n "$AI_SECTION" ]; then
+              section=$(SECTION="$AI_SECTION" perl -0777 -ne 'if (/^#+[ \t]*\Q$ENV{SECTION}\E[ \t]*\n(.*?)(?=^#|\z)/msi) { my $s = $1; $s =~ s/\s+//g; print length($s) ? "filled" : "empty" } else { print "missing" }' <<<"$body")
+              case "$section" in
+                empty) reasons="${reasons:+$reasons; }the \"$AI_SECTION\" section is empty (write \"None\" if you did not use any)" ;;
+                missing) reasons="${reasons:+$reasons; }the \"$AI_SECTION\" section is missing: please use the PR template" ;;
+              esac
+            fi
+          fi
+
+          if [ -z "$reasons" ]; then exit 0; fi
+          if [ "$ON_FAILURE" = "fail" ]; then
+            echo "::error::$reasons"
+            exit 1
+          fi
+          gh pr close "$PR" --repo "$REPO" --comment "Closed automatically: $reasons. See CONTRIBUTING.md."

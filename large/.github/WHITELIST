@@ -1,2 +1,6 @@
-# Who can open PRs, one GitHub account per line.
-# Owners, members and collaborators of the repository don't need to be here.
+# Who can open PRs, one GitHub account per line. "#" starts a comment.
+# Owners, members and collaborators of the repository don't need to be here,
+# and bots like Dependabot and Renovate are let through.
+#
+# Add people after they introduce themselves, for example:
+# octocat  # introduced in #12

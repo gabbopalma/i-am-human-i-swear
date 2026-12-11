@@ -1,0 +1,17 @@
+# Runs tests/run.sh: the logic of every Action against a fake gh, and the
+# consistency of the three folders.
+name: Test
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: tests/run.sh

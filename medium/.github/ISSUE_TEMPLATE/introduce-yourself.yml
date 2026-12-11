@@ -1,12 +1,27 @@
 name: Introduce yourself
 description: First time here? Tell us who you are before you open a PR.
 title: "Hi, I'm "
+labels: ["introduction"]
 body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for wanting to contribute! A few lines are enough, written by you.
+  - type: dropdown
+    id: writer
+    attributes:
+      label: Who is writing this?
+      options:
+        - Me, without AI tools
+        - Me, with help from an AI tool
+        - An AI agent, on behalf of a person
+    validations:
+      required: true
   - type: textarea
     id: who
     attributes:
       label: Who you are
-      description: A couple of lines are enough.
+      description: Your background, in a couple of lines.
     validations:
       required: true
   - type: textarea
@@ -19,6 +34,6 @@ body:
     id: change
     attributes:
       label: What you would like to change
-      description: The bug you hit or the idea you have. No code yet.
+      description: The bug you hit or the idea you have, and why. No code yet.
     validations:
       required: true

@@ -1,0 +1,44 @@
+# Asks first-time contributors to introduce themselves in an issue before a
+# PR. It only comments by default: set ON_FAILURE to "close" to close the PR.
+# People who already had a PR merged, maintainers, collaborators and bots
+# (Dependabot, Renovate) are skipped. Any issue opened by the author in this
+# repository counts as an introduction.
+#
+# Safe on pull_request_target: nothing from the PR is checked out or run.
+name: Introduction
+
+on:
+  pull_request_target:
+    types: [opened]
+
+permissions:
+  issues: read
+  pull-requests: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Look for an introduction
+        env:
+          # comment: leave a friendly comment. close: close the PR.
+          ON_FAILURE: comment
+          GH_TOKEN: ${{ github.token }}
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+          AUTHOR_TYPE: ${{ github.event.pull_request.user.type }}
+          ASSOCIATION: ${{ github.event.pull_request.author_association }}
+          PR: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+        run: |
+          case "$ASSOCIATION" in OWNER|MEMBER|COLLABORATOR|CONTRIBUTOR) exit 0 ;; esac
+          if [ "$AUTHOR_TYPE" = "Bot" ]; then exit 0; fi
+
+          issues=$(gh api -X GET search/issues -f q="repo:$REPO is:issue author:$AUTHOR" --jq .total_count)
+          if [ "$issues" -gt 0 ]; then exit 0; fi
+
+          text="Thanks for the PR, @$AUTHOR! It looks like your first contribution here: please introduce yourself in an issue (there is an \"Introduce yourself\" template), as CONTRIBUTING.md explains. A maintainer will answer there."
+          if [ "$ON_FAILURE" = "close" ]; then
+            gh pr close "$PR" --repo "$REPO" --comment "Closed automatically. $text"
+          else
+            gh pr comment "$PR" --repo "$REPO" --body "$text"
+          fi
