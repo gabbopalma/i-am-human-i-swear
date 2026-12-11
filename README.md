@@ -10,6 +10,9 @@ Bari, December 12, 2026), where an AI agent tried to get a PR past these
 same checks, live. They cost nothing: text files and GitHub Actions, no
 external service, no token to create.
 
+The slides of the talk, in Italian, are in
+[`slides/sono-umano-giuro-devfest-bari-2026.pdf`](slides/sono-umano-giuro-devfest-bari-2026.pdf).
+
 ## Pick your size
 
 Each folder is complete: copy one, not all three. Bigger sizes contain
